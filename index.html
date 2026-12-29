@@ -180,7 +180,7 @@ async function remove(id){
 async function login(){
  if(!db)return say('Not connected yet');
  const {error}=await db.auth.signInWithPassword({email:ARTIST,password:$('pw').value});
- if(error){sound('no');return say('Wrong password or no connection')}
+ if(error){sound('no');return say(error.message)}
  artist=true;sound('ok');render();
 }
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id=='login')login();if(e.target.id=='upload')saveSong()});
