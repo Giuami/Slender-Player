@@ -81,16 +81,33 @@ body.music main{display:flex;flex-direction:column;overflow:hidden}
 body.home .grid{flex:none;grid-auto-rows:110px}.sub{text-align:center;letter-spacing:.5em;color:#93a4b0;margin:-8px 0 20px}
 .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#2b4a5e;flex:none}
 .song-row{display:flex;gap:12px;align-items:center;text-align:left}img.disc{object-fit:cover}
+
+body.home main{display:block;overflow:auto}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.top b{font:italic 900 1.3rem "Arial Black",Impact,sans-serif}.top button{background:#ffffff1a;color:#fff}
+.hero{position:relative;display:block;width:100%;aspect-ratio:4/3;max-height:38vh;padding:0;border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#2f7fb5,#6a2fd0);color:#fff;text-align:left}
+.hero img{width:100%;height:100%;object-fit:cover}.hero div{position:absolute;inset:auto 0 0;padding:40px 16px 14px;background:linear-gradient(transparent,#000d);font-size:1.4rem;font-weight:800}
+.new{display:inline-block;background:#6ff0a0;color:#04140b;border-radius:20px;padding:0 9px;font-size:.7rem;font-weight:800;font-style:normal}
+h2{font-size:1.15rem;margin:20px 0 10px}
+.shelf{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none}.album{flex:none;width:130px;background:none;color:#fff;padding:0;text-align:left}
+.art{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:linear-gradient(135deg,#2b4a5e,#4b1f6f)}
+.album span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:5px}
+.song-row{display:flex;background:none}.song-row span:nth-child(2){flex:1;min-width:0}.song-row.on{background:#ffffff1f;color:#6ff0a0}
+body.music main{display:flex;flex-direction:column;overflow:hidden}
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.stage .art{width:auto;height:100%;max-width:100%;max-height:100%;margin:auto;box-shadow:0 16px 40px #000a}
+.bottom{flex:none}.bottom .song{text-align:left;font-size:1.4rem;margin-top:14px}.bottom small+.ctl{margin-top:10px}
+#mini{display:flex;gap:10px;align-items:center;margin:0 10px;padding:8px;border-radius:12px;background:#17303f}#mini:empty{display:none}
+#mini button:first-child{flex:1;min-width:0;display:flex;gap:10px;align-items:center;background:none;color:#fff;padding:0;text-align:left}
+nav{display:flex;gap:8px}nav button{flex:1}
 </style></head><body>
-<div id="app"><main id="view"></main><div id="toast" role="status"></div><nav><button class="alt" data-a="home">Start</button></nav></div>
+<div id="app"><main id="view"></main><div id="toast" role="status"></div><div id="mini"></div><nav><button class="alt" data-a="home">Home</button><button class="alt" data-a="go:play">Player</button><button class="alt" data-a="go:studio">Studio</button></nav></div>
 <script>
 // Paste your two Supabase values here:
-const SUPABASE_URL='https://kqdamsskuwdivcvdksnj.supabase.co/';
-const SUPABASE_KEY='sb_publishable_gofmVMtxbZowkdYfcbfBiA_-3An9lL-';
+const SUPABASE_URL='';
+const SUPABASE_KEY='';
 const ARTIST='artist@slender71.app';
 const db=SUPABASE_URL&&window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false}}):null;
 const au=typeof Audio!='undefined'?new Audio():{paused:true};
-let songs=[],cur=null,app='home',shown='',edit=null,artist=false,busy=false,mix=false,loop=false,armed='',armedAt=0,t,ac;
+let songs=[],cur=null,app='home',shown='',edit=null,artist=false,busy=false,mix=false,loop=false,album='',queue=[],armed='',armedAt=0,t,ac;
 let status=db?'Loading songs...':'Not connected yet. Add the Supabase values to index.html.';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -114,33 +131,39 @@ async function load(){
  else{songs=data;status=songs.length?'':'No songs yet.'}
  if(app!='studio')render();
 }
+const isNew=s=>Date.now()-new Date(s.created_at)<14*864e5;
+const art=s=>s?.cover?`<img class="art" alt="" src="${esc(url(s.cover))}">`:'<span class="art"></span>';
+const albums=()=>[...new Set(songs.map(s=>s.album).filter(Boolean))];
+const inAlbum=a=>songs.filter(s=>s.album==a).reverse();
+const list=a=>a.map(s=>btn('pick:'+s.id,thumb(s)+`<span>${esc(s.title)}<small>${esc(s.album||'Single')}</small></span>`+(isNew(s)?'<i class="new">NEW</i>':''),'row song-row '+(s.id==cur?'on':''))).join('');
 const views={
-home:()=>`<div class="logo">SLENDER 71</div><div class="sub">PLAYER</div><div class="grid">${[['songs','Songs','M9 18V5l10-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM19 16a3 3 0 11-6 0 3 3 0 016 0z'],['play','Now playing','M7 4l13 8-13 8z'],['studio','Studio','M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3']].map(([k,n,d])=>btn('go:'+k,ico(d)+n,'ic')).join('')}</div>`,
-songs:()=>`<h1>Songs</h1>${status?card(esc(status)):''}${songs.map(s=>btn('pick:'+s.id,thumb(s)+`<span>${esc(s.title)}</span>`,'row song-row '+(s.id==cur?'on':'alt'))).join('')}${btn('refresh','Refresh','alt')}`,
-play:()=>{const s=song();return `<h1>Now playing</h1>${s?.cover?`<img class="disc" alt="" src="${esc(url(s.cover))}">`:`<div class="disc ${au.paused?'':'spin'}"><i></i></div>`}<p class="song">${esc(s?.title||'Choose a song')}</p><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position"><small id="tm">0:00</small><div class="ctl">${btn('mix',ico('M3 7h4l10 10h4M3 17h4L17 7h4'),mix?'on':'alt')}${btn('prev',ico('M19 5L9 12l10 7zM5 5v14'),'alt')}${btn('toggle',ico(au.paused?'M7 4l13 8-13 8z':'M8 5v14M16 5v14'),'big')}${btn('next',ico('M5 5l10 7-10 7zM19 5v14'),'alt')}${btn('loop',ico('M4 12V8h15l-3-3M20 12v4H5l3 3'),loop?'on':'alt')}</div>`},
+home:()=>{const n=songs[0];return `<div class="top"><b>SLENDER 71</b>${btn('refresh','Refresh')}</div>${status?card(esc(status)):''}`+(n?btn('pick:'+n.id,(n.cover?`<img alt="" src="${esc(url(n.cover))}">`:'')+`<div>${isNew(n)?'<i class="new">NEW SONG</i>':'<small>Latest release</small>'}<br>${esc(n.title)}</div>`,'hero'):'')+(albums().length?`<h2>Albums</h2><div class="shelf">${albums().map((a,i)=>btn('album:'+i,art(inAlbum(a).find(s=>s.cover))+`<span>${esc(a)}</span><small>${inAlbum(a).length} songs</small>`,'album')).join('')}</div>`:'')+(n?`<h2>All songs</h2>${list(songs)}`:'')},
+album:()=>{const a=inAlbum(album);return `<div class="shelf" style="justify-content:center"><div class="album" style="width:55%">${art(a.find(s=>s.cover))}</div></div><h2>${esc(album)}</h2>${btn('playalbum','Play album')}<br><br>${list(a)}`},
+play:()=>{const s=song();return `<div class="stage">${art(s)}</div><div class="bottom"><p class="song">${esc(s?.title||'Choose a song')}</p><small>${esc(s?s.album||'Slender 71':'')}</small><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position"><small id="tm">0:00</small><div class="ctl">${btn('mix',ico('M3 7h4l10 10h4M3 17h4L17 7h4'),mix?'on':'alt')}${btn('prev',ico('M19 5L9 12l10 7zM5 5v14'),'alt')}${btn('toggle',ico(au.paused?'M7 4l13 8-13 8z':'M8 5v14M16 5v14'),'big')}${btn('next',ico('M5 5l10 7-10 7zM19 5v14'),'alt')}${btn('loop',ico('M4 12V8h15l-3-3M20 12v4H5l3 3'),loop?'on':'alt')}</div></div>`},
 studio:()=>{
  if(!artist)return `<h1>Studio</h1><form id="login">${card('<label>Artist password<input id="pw" type="password" autocomplete="current-password"></label><button>Unlock</button>')}</form>`;
  const s=songs.find(x=>x.id==edit);
- return `<h1>Studio</h1><form id="upload">${card(`<b>${s?'Edit song':'New song'}</b><label>Title<input id="title" maxlength="100" value="${esc(s?.title)}"></label>${s?'':'<label>MP3 file (max. 50 MB)<input id="mp3" type="file" accept=".mp3,audio/mpeg"></label>'}<label>Cover picture (optional)<input id="cover" type="file" accept="image/*"></label><div class="r"><button>${s?'Save':'Upload'}</button>${s?btn('cancel','Cancel','alt'):''}</div>`)}</form>`+songs.map(x=>card(`<div class="r">${thumb(x)}<b>${esc(x.title)}</b></div><div class="r">${btn('edit:'+x.id,'Edit')}${btn('del:'+x.id,'Delete','alt')}</div>`)).join('')+btn('logout','Lock studio','alt')}
+ return `<h1>Studio</h1><form id="upload">${card(`<b>${s?'Edit song':'New song'}</b><label>Title<input id="title" maxlength="100" value="${esc(s?.title)}"></label><label>Album (optional, same name = same album)<input id="album" maxlength="60" list="albums" value="${esc(s?.album)}"></label><datalist id="albums">${albums().map(a=>`<option value="${esc(a)}">`).join('')}</datalist>${s?'':'<label>MP3 file (max. 50 MB)<input id="mp3" type="file" accept=".mp3,audio/mpeg"></label>'}<label>Cover picture (optional)<input id="cover" type="file" accept="image/*"></label><div class="r"><button>${s?'Save':'Upload'}</button>${s?btn('cancel','Cancel','alt'):''}</div>`)}</form>`+songs.map(x=>card(`<div class="r">${thumb(x)}<b>${esc(x.title)}</b></div><div class="r">${btn('edit:'+x.id,'Edit')}${btn('del:'+x.id,'Delete','alt')}</div>`)).join('')+btn('logout','Lock studio','alt')}
 };
 function render(){
  const el=$('view');
  if(app!=shown){el.classList?.remove('enter','back');void el.offsetWidth;el.classList?.add(app=='home'?'back':'enter');shown=app;el.scrollTop=0}else el.classList?.remove('enter','back');
- document.body?.classList.toggle('home',app=='home');document.body?.classList.toggle('music',app=='play');
- el.innerHTML=views[app]();
+ document.body?.classList.toggle('music',app=='play');
+ el.innerHTML=views[app]();mini();
 }
-const redraw=()=>{if(app=='play'||app=='songs')render()};
+function mini(){const s=song();$('mini').innerHTML=s&&app!='play'?btn('go:play',thumb(s)+`<span>${esc(s.title)}</span>`)+btn('toggle',au.paused?'▶':'❚❚'):''}
+const redraw=()=>{if(app=='studio')mini();else render()};
 function play(id){
  const s=songs.find(x=>x.id==id);if(!s)return say('Choose a song first');
- cur=s.id;au.src=url(s.path);au.play().catch(()=>say('Could not play this song'));
+ cur=s.id;if(!queue.includes(s.id))queue=songs.map(x=>x.id);au.src=url(s.path);au.play().catch(()=>say('Could not play this song'));
  if(navigator.mediaSession&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:s.title,artist:'Slender 71',artwork:s.cover?[{src:url(s.cover)}]:[]});
  redraw();
 }
 function step(d){
- if(!songs.length)return;
- let i=songs.findIndex(x=>x.id==cur);
- i=mix&&songs.length>1?(i+1+Math.floor(Math.random()*(songs.length-1)))%songs.length:(i+d+songs.length)%songs.length;
- play(songs[i].id);
+ let q=queue.filter(id=>songs.some(s=>s.id==id));if(!q.length)q=songs.map(s=>s.id);if(!q.length)return;
+ let i=q.indexOf(cur);
+ i=mix&&q.length>1?(i+1+Math.floor(Math.random()*(q.length-1)))%q.length:(i+d+q.length)%q.length;
+ play(q[i]);
 }
 async function put(file){
  const ext=(file.name.split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -157,7 +180,7 @@ async function saveSong(){
  if(mp3&&mp3.size>50*1024*1024)return say('The file is bigger than 50 MB');
  busy=true;say('Uploading, keep the app open...');const added=[];
  try{
-  const row={title};
+  const row={title,album:$('album').value.trim()||null};
   if(mp3){row.path=await put(mp3);added.push(row.path)}
   if(img){row.cover=await put(img);added.push(row.cover)}
   const q=old?db.from('songs').update(row).eq('id',old.id):db.from('songs').insert(row);
@@ -180,7 +203,7 @@ async function remove(id){
 async function login(){
  if(!db)return say('Not connected yet');
  const {error}=await db.auth.signInWithPassword({email:ARTIST,password:$('pw').value});
- if(error){sound('no');return say(error.message)}
+ if(error){sound('no');return say('Login failed: '+error.message)}
  artist=true;sound('ok');render();
 }
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id=='login')login();if(e.target.id=='upload')saveSong()});
@@ -194,7 +217,9 @@ function act(x){
  if(k=='home'){app='home';edit=null}
  if(k=='go')app=v;
  if(k=='refresh'){say('Refreshing...');return load()}
- if(k=='pick'){app='play';play(v);return render()}
+ if(k=='album'){album=albums()[v];app='album'}
+ if(k=='pick'){queue=(app=='album'?inAlbum(album):songs).map(s=>s.id);app='play';play(+v);return render()}
+ if(k=='playalbum'){queue=inAlbum(album).map(s=>s.id);app='play';play(queue[0]);return render()}
  if(k=='toggle'){if(cur==null)return play(songs[0]?.id);return au.paused?au.play():au.pause()}
  if(k=='prev')return step(-1);
  if(k=='next')return step(1);
